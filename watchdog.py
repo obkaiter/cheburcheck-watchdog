@@ -561,8 +561,7 @@ def report_message(reports, total, notice, *, manual):
     for report in reports:
         lines = [f"🌐 {report.target}"]
         verdict_icon, status = VERDICT_STATUS[report.verdict]
-        label = "Итог по полученным данным" if report.incomplete else "Итог"
-        lines.append(f"{verdict_icon} {label}: {status}")
+        lines.append(f"{verdict_icon} Итог: {status}")
         if report.ban_detected:
             if report.blocked is not None:
                 listed = "есть совпадение" if report.blocked else "совпадений нет"
