@@ -253,6 +253,7 @@ class ProbeScan:
 @dataclass
 class CheckResult:
     target: str
+    ips: tuple = ()
     blocked: Optional[bool] = None
     verdict: str = "uncertain"
     scanners: str = ""
@@ -351,6 +352,22 @@ def check_lists(target):
     return result
 
 
+def response_ips(value):
+    if not isinstance(value, list):
+        return ()
+    addresses = []
+    for item in value:
+        if not isinstance(item, str):
+            continue
+        try:
+            address = str(ipaddress.ip_address(item.strip()))
+        except ValueError:
+            continue
+        if address not in addresses:
+            addresses.append(address)
+    return tuple(addresses)
+
+
 def sse_events(response):
     event = ""
     data = []
@@ -435,6 +452,8 @@ def check_target(target, token):
     report = CheckResult(target)
     try:
         lists = check_lists(target)
+        if is_domain(target):
+            report.ips = response_ips(lists.get("ips"))
         report.blocked = lists["blocked"]
         LOG.log(logging.WARNING if report.blocked else logging.INFO, "%s — по спискам: %s", target,
                 "есть совпадение" if report.blocked else "совпадений нет")
@@ -559,7 +578,12 @@ def report_message(reports, total, notice, *, manual):
     blocks = []
     compact = []
     for report in reports:
-        lines = [f"🌐 {report.target}"]
+        display_target = report.target
+        if report.ips:
+            display_target += " · " + ", ".join(report.ips)
+        elif is_domain(report.target):
+            display_target += " · IP не определён"
+        lines = [f"🌐 {display_target}"]
         verdict_icon, status = VERDICT_STATUS[report.verdict]
         lines.append(f"{verdict_icon} Итог: {status}")
         if report.ban_detected:
@@ -572,7 +596,7 @@ def report_message(reports, total, notice, *, manual):
         if report.error:
             lines.append(f"⚠️ {report.error}")
         blocks.append("\n".join(lines))
-        summary = f"{verdict_icon} {report.target} — {status}"
+        summary = f"{verdict_icon} {display_target} — {status}"
         if report.error:
             summary += f" ({report.error})"
         elif report.incomplete:
